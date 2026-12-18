@@ -44,7 +44,7 @@ There are no `X-RateLimit-*` headers.
 ## How a request is decided
 
 1. **Identify the caller.** `Authorization: Bearer <org-name>` is the whole credential. With no header, the caller is the remote IP. `X-Forwarded-For` is ignored on purpose, because callers could forge it to dodge the limit.
-2. **Pick two buckets.** One org-wide bucket (anonymous callers use the `anonymous` limit). Plus one bucket for that caller on that endpoint, if the endpoint has an entry under `endpoints` in the config. Endpoints with no entry are limited only by the org bucket.
+2. **Pick two buckets.** One org-wide bucket (anonymous callers use the `anonymous` limit). Plus one bucket for that caller on that endpoint, if the endpoint has an entry under `endpoints`, or else a default for its HTTP method under `methods`. Endpoints with neither are limited only by the org bucket.
 3. **Allow only if both have a token,** then take one from each, atomically under a single lock. A rejected request takes nothing from either bucket.
 
 Buckets start full (capacity = `burst`) and refill continuously at `rate_per_min / 60` tokens per second. There are no fixed windows.
@@ -59,6 +59,7 @@ The server **refuses to start** on an invalid file and names the bad path, for e
 
 - `tiers.standard` must exist.
 - Every limit needs both `rate_per_min` (> 0) and `burst` (>= 1).
+- `methods` is optional. It maps an HTTP method (`GET`, `POST`, ...) to a limit per tier, like `endpoints`, and must give a value for every tier. It is the default for any route with no `endpoints` entry, so writes can be stricter than reads. Each endpoint still gets its own bucket; routes do not share one. An `endpoints` entry always wins.
 - Every entry under `endpoints` must be a route the server registers, and must give a value for every tier.
 - Every org needs a known `tier`.
 - An org's `endpoints` overrides must refer to an endpoint that is configured at the top level.
