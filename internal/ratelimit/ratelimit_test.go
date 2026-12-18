@@ -1,4 +1,4 @@
-package main
+package ratelimit
 
 import (
 	"encoding/json"
@@ -24,6 +24,16 @@ type rig struct {
 	clk *fakeClock
 }
 
+var routes = []string{"GET /hello", "GET /search", "POST /expensive"}
+
+func newMux() *http.ServeMux {
+	mux := http.NewServeMux()
+	for _, p := range routes {
+		mux.HandleFunc(p, func(http.ResponseWriter, *http.Request) {})
+	}
+	return mux
+}
+
 func newRig(t *testing.T, cfgJSON string) *rig {
 	t.Helper()
 	cfg, err := ParseConfig([]byte(cfgJSON), routes)
@@ -35,7 +45,7 @@ func newRig(t *testing.T, cfgJSON string) *rig {
 }
 
 func sampleRig(t *testing.T) *rig {
-	b, err := os.ReadFile("limits.json")
+	b, err := os.ReadFile("../../configs/limits.json")
 	if err != nil {
 		t.Fatal(err)
 	}

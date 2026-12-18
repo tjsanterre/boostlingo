@@ -1,6 +1,7 @@
 package main
 
 import (
+	"boostlingo/internal/ratelimit"
 	"fmt"
 	"log"
 	"net/http"
@@ -19,7 +20,7 @@ func newMux() *http.ServeMux {
 }
 
 func main() {
-	path := "limits.json"
+	path := "configs/limits.json"
 	if len(os.Args) > 1 {
 		path = os.Args[1]
 	}
@@ -27,9 +28,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	cfg, err := ParseConfig(data, routes)
+	cfg, err := ratelimit.ParseConfig(data, routes)
 	if err != nil {
 		log.Fatalf("%s: %v", path, err)
 	}
-	log.Fatal(http.ListenAndServe(":8080", Middleware(cfg, NewLimiter(time.Now), newMux())))
+	log.Fatal(http.ListenAndServe(":8080", ratelimit.Middleware(cfg, ratelimit.NewLimiter(time.Now), newMux())))
 }
