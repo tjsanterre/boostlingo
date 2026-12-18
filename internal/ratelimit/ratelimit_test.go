@@ -234,9 +234,23 @@ func TestConcurrentRequests(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if ok != 5 {
-		t.Fatalf("allowed %d, want burst 5", ok)
+	if ok != 10 {
+		t.Fatalf("allowed %d, want burst 10", ok)
 	}
+}
+
+func TestMethodDefaults(t *testing.T) {
+	g := newRig(t, `{"tiers":{"standard":{"rate_per_min":600,"burst":50}},
+"anonymous":{"rate_per_min":600,"burst":50},
+"methods":{"GET":{"standard":{"rate_per_min":600,"burst":5}},"POST":{"standard":{"rate_per_min":60,"burst":1}}},
+"endpoints":{"GET /hello":{"standard":{"rate_per_min":600,"burst":8}}},
+"orgs":{"acme":{"tier":"standard"}}}`)
+	expectN(t, g, "acme", "/hello", 8, 200) // explicit endpoint entry beats the GET default
+	expectN(t, g, "acme", "/hello", 1, 429)
+	expectN(t, g, "acme", "/search", 5, 200) // GET default, own bucket per endpoint
+	expectN(t, g, "acme", "/search", 1, 429)
+	expectN(t, g, "acme", "/expensive", 1, 200) // writes stricter
+	expectN(t, g, "acme", "/expensive", 1, 429)
 }
 
 func TestParseConfig(t *testing.T) {
@@ -251,6 +265,8 @@ func TestParseConfig(t *testing.T) {
 		{"no tier", mk(tiers, L, `{}`, `{"a":{}}`), "orgs.a.tier"},
 		{"unregistered", mk(tiers, L, `{"GET /nope":{"standard":`+L+`}}`, `{}`), `endpoints."GET /nope"`},
 		{"missing tier value", mk(`{"standard":`+L+`,"premium":`+L+`}`, L, `{"GET /hello":{"standard":`+L+`}}`, `{}`), `endpoints."GET /hello".premium`},
+		{"bad method", mk(tiers, L, `{}`, `{}`)[:len(mk(tiers, L, `{}`, `{}`))-1] + `,"methods":{"GETT":{"standard":` + L + `}}}`, `methods."GETT"`},
+		{"method missing tier", mk(`{"standard":`+L+`,"premium":`+L+`}`, L, `{}`, `{}`)[:len(mk(`{"standard":`+L+`,"premium":`+L+`}`, L, `{}`, `{}`))-1] + `,"methods":{"POST":{"standard":` + L + `}}}`, `methods."POST".premium`},
 		{"rate zero", mk(`{"standard":{"rate_per_min":0,"burst":2}}`, L, `{}`, `{}`), "tiers.standard.rate_per_min"},
 		{"burst zero", mk(tiers, `{"rate_per_min":5,"burst":0}`, `{}`, `{}`), "anonymous.burst"},
 		{"missing burst", mk(tiers, `{"rate_per_min":5}`, `{}`, `{}`), "anonymous.burst"},

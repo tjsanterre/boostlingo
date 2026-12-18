@@ -1,30 +1,91 @@
 {
   "tiers": {
-    "standard": {"rate_per_min": 100, "burst": 20},
-    "premium": {"rate_per_min": 500, "burst": 100}
+    "standard": {
+      "rate_per_min": 100,
+      "burst": 20
+    },
+    "premium": {
+      "rate_per_min": 500,
+      "burst": 100
+    }
   },
-  "anonymous": {"rate_per_min": 20, "burst": 5},
+  "anonymous": {
+    "rate_per_min": 20,
+    "burst": 5
+  },
+  "methods": {
+    "GET": {
+      "standard": {
+        "rate_per_min": 60,
+        "burst": 10
+      },
+      "premium": {
+        "rate_per_min": 300,
+        "burst": 50
+      }
+    },
+    "POST": {
+      "standard": {
+        "rate_per_min": 10,
+        "burst": 3
+      },
+      "premium": {
+        "rate_per_min": 50,
+        "burst": 15
+      }
+    },
+    "PUT": {
+      "standard": {
+        "rate_per_min": 10,
+        "burst": 3
+      },
+      "premium": {
+        "rate_per_min": 50,
+        "burst": 15
+      }
+    },
+    "DELETE": {
+      "standard": {
+        "rate_per_min": 10,
+        "burst": 3
+      },
+      "premium": {
+        "rate_per_min": 50,
+        "burst": 15
+      }
+    }
+  },
   "endpoints": {
-    "GET /hello": {
-      "standard": {"rate_per_min": 60, "burst": 10},
-      "premium": {"rate_per_min": 300, "burst": 50}
-    },
-    "GET /search": {
-      "standard": {"rate_per_min": 30, "burst": 5},
-      "premium": {"rate_per_min": 150, "burst": 25}
-    },
     "POST /expensive": {
-      "standard": {"rate_per_min": 5, "burst": 2},
-      "premium": {"rate_per_min": 25, "burst": 10}
+      "standard": {
+        "rate_per_min": 5,
+        "burst": 2
+      },
+      "premium": {
+        "rate_per_min": 25,
+        "burst": 10
+      }
     }
   },
   "orgs": {
-    "acme": {"tier": "standard"},
-    "globex": {"tier": "premium"},
+    "acme": {
+      "tier": "standard"
+    },
+    "globex": {
+      "tier": "premium"
+    },
     "initech": {
       "tier": "standard",
-      "limit": {"rate_per_min": 200, "burst": 40},
-      "endpoints": {"POST /expensive": {"rate_per_min": 10, "burst": 3}}
+      "limit": {
+        "rate_per_min": 200,
+        "burst": 40
+      },
+      "endpoints": {
+        "POST /expensive": {
+          "rate_per_min": 10,
+          "burst": 3
+        }
+      }
     }
   }
 }

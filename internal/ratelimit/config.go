@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 )
 
 // Limit's fields are pointers so a missing value can be told apart from zero.
@@ -23,6 +24,7 @@ type OrgConfig struct {
 type Config struct {
 	Tiers     map[string]Limit            `json:"tiers"`
 	Anonymous Limit                       `json:"anonymous"`
+	Methods   map[string]map[string]Limit `json:"methods"`
 	Endpoints map[string]map[string]Limit `json:"endpoints"`
 	Orgs      map[string]OrgConfig        `json:"orgs"`
 }
@@ -52,6 +54,27 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+var httpMethods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+
+// checkTiers requires a valid limit for every tier and no others.
+func (c *Config) checkTiers(path string, byTier map[string]Limit) error {
+	for _, t := range sortedKeys(byTier) {
+		if _, ok := c.Tiers[t]; !ok {
+			return fmt.Errorf("%s.%s: unknown tier", path, t)
+		}
+	}
+	for _, t := range sortedKeys(c.Tiers) {
+		l, ok := byTier[t]
+		if !ok {
+			return fmt.Errorf("%s.%s: missing tier value", path, t)
+		}
+		if err := l.check(path + "." + t); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ParseConfig returns the first error found, naming the offending config path.
 func ParseConfig(data []byte, routes []string) (*Config, error) {
 	var c Config
@@ -71,24 +94,20 @@ func ParseConfig(data []byte, routes []string) (*Config, error) {
 	if err := c.Anonymous.check("anonymous"); err != nil {
 		return nil, err
 	}
+	for _, m := range sortedKeys(c.Methods) {
+		if !slices.Contains(httpMethods, m) {
+			return nil, fmt.Errorf("methods.%q: not an HTTP method", m)
+		}
+		if err := c.checkTiers(fmt.Sprintf("methods.%q", m), c.Methods[m]); err != nil {
+			return nil, err
+		}
+	}
 	for _, p := range sortedKeys(c.Endpoints) {
 		if !slices.Contains(routes, p) {
 			return nil, fmt.Errorf("endpoints.%q: pattern is not a registered route", p)
 		}
-		byTier := c.Endpoints[p]
-		for _, t := range sortedKeys(byTier) {
-			if _, ok := c.Tiers[t]; !ok {
-				return nil, fmt.Errorf("endpoints.%q.%s: unknown tier", p, t)
-			}
-		}
-		for _, t := range sortedKeys(c.Tiers) {
-			l, ok := byTier[t]
-			if !ok {
-				return nil, fmt.Errorf("endpoints.%q.%s: missing tier value", p, t)
-			}
-			if err := l.check(fmt.Sprintf("endpoints.%q.%s", p, t)); err != nil {
-				return nil, err
-			}
+		if err := c.checkTiers(fmt.Sprintf("endpoints.%q", p), c.Endpoints[p]); err != nil {
+			return nil, err
 		}
 	}
 	for _, name := range sortedKeys(c.Orgs) {
@@ -129,10 +148,14 @@ func (c *Config) orgLimit(name string) Limit {
 	return c.Tiers[o.Tier]
 }
 
+// endpointLimit prefers an explicit endpoint entry, then the pattern's method default.
 func (c *Config) endpointLimit(name, pattern string) (Limit, bool) {
 	byTier, ok := c.Endpoints[pattern]
 	if !ok {
-		return Limit{}, false
+		method, _, _ := strings.Cut(pattern, " ")
+		if byTier, ok = c.Methods[method]; !ok {
+			return Limit{}, false
+		}
 	}
 	if name == "" {
 		return byTier["standard"], true

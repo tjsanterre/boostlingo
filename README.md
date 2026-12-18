@@ -72,7 +72,7 @@ Sample orgs in the shipped file:
 | `globex` | premium | 500/min, burst 100 overall |
 | `initech` | standard | Overall 200/min burst 40; `POST /expensive` 10/min burst 3 |
 
-Sample endpoints, standard / premium: `GET /hello` 60 / 300 per min, `GET /search` 30 / 150, `POST /expensive` 5 / 25.
+Sample limits, standard / premium: `POST /expensive` has an explicit entry (5 / 25 per min). `GET /hello` and `GET /search` use the `methods.GET` default (60 / 300 per min).
 
 To add a route, register it in `cmd/server/main.go` (both `routes` and `newMux`). Config validation checks endpoint names against `routes`.
 
